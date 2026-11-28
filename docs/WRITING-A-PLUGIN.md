@@ -632,11 +632,11 @@ server**. Remove it by hand, or remove and re-import the plugin.
 
 ```bash
 # List what is installed
-curl -s localhost:8787/acp/agents/claude/plugins | jq '.plugins[] | {id, installed, authenticated}'
+curl -s localhost:8787/acp-admin/plugins | jq '.plugins[] | {id, installed, authenticated}'
 
 # Install, and watch it
-SID=$(curl -s -X POST localhost:8787/acp/agents/claude/plugins/<id>/install | jq -r .sessionId)
-curl -sN localhost:8787/acp/agents/claude/plugins/sessions/$SID/stream
+SID=$(curl -s -X POST localhost:8787/acp-admin/plugins/<id>/install | jq -r .sessionId)
+curl -sN localhost:8787/acp-admin/plugins/sessions/$SID/stream
 ```
 
 Then in the admin app: install, authenticate, and read the guideline in the viewer
