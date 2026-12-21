@@ -609,6 +609,31 @@ things the private home costs:
   `PLUGIN_REAL_HOME` to get it back is usually a sign the value should have been a
   setting.
 
+**A third cost, with no escape hatch: a Unix socket under `HOME` is too long to
+create.** A socket path is capped at ~104 bytes, and `state/home/` sits deep in
+the workspace (`/root/.local/share/wappclaw/instances/default/workspace/plugins/<id>/state/home`
+is already ~80). A tool that keeps a daemon socket under `$HOME` — or under
+`$XDG_RUNTIME_DIR` with a fallback to `$HOME` when that is unset, which it is for a
+server running as root or as a service — fails to start even with a short name.
+agent-browser shipped with exactly this: its install probe reported *"Socket path
+would be 158 bytes (max 103)"* on every root install, while working on the
+author's own machine, where `XDG_RUNTIME_DIR` was set. **Test your install with a
+long workspace path and `XDG_RUNTIME_DIR` unset.** If your tool has a socket
+directory setting (agent-browser's `AGENT_BROWSER_SOCKET_DIR`, ssh's
+`ControlPath`, gpg's `--homedir` sockets, tmux's `-S`), point it at a short
+private folder in `lib.sh` — per server user and per plugin folder, so two
+instances never share one, and since it sits in `/tmp`, created `0700` and
+refused unless it is yours:
+
+```bash
+key="$(printf '%s' "$PLUGIN_STATE_DIR" | cksum | cut -d' ' -f1)"
+dir="/tmp/<short>-$(id -u)-$key"
+mkdir -m 700 -p "$dir" 2>/dev/null
+if [ -d "$dir" ] && [ ! -L "$dir" ] && [ -O "$dir" ]; then
+  export TOOL_SOCKET_DIR="$dir"
+fi
+```
+
 Two caveats. It is **not a sandbox**: a tool resolving the home directory through
 `getpwuid()` instead of `$HOME` still writes to the real one. And if the environment
 sets `XDG_CONFIG_HOME`/`XDG_CACHE_HOME`, those keep pointing at the real home and a
@@ -686,6 +711,9 @@ Everything else is `GUIDELINE.md` — which, for a plugin like this, is mostly
 - [ ] `plugin.json` parses, and `name` slugs to the id you expect
 - [ ] `install.sh` is idempotent and survives a read-only prefix
 - [ ] `install.sh` records its `bin` directory in `state/env.sh`
+- [ ] The plugin installs and runs with a **long workspace path and
+      `XDG_RUNTIME_DIR` unset** (a server running as root) — any Unix socket the
+      tool makes is moved out of `HOME` into a short private folder
 - [ ] `install.sh` **installs** a missing tool rather than printing a command for
       the admin — it runs unattended under the migration wizard. `sudo -n` only,
       never plain `sudo`, and a prefix under `state/` as the fallback that cannot
