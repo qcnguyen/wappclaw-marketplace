@@ -41,9 +41,11 @@ Logins the agent saves (the auth vault, `--restore` session state) live in the p
 `state/home/.agent-browser` and are **shared by every conversation on this server**. The vault is
 encrypted with a key generated there on first use. Removing the plugin deletes them.
 
-Its daemons use their own socket namespace (`$XDG_RUNTIME_DIR/agent-browser/namespaces/agent-browser`),
-so they never collide with an `agent-browser` someone runs from a plain shell — which is, equally, a
-different install with no access to the plugin's sessions or vault.
+Its daemons use a socket directory of their own, `/tmp/ab-<uid>-<hash of the plugin folder>` (mode
+0700), so they never collide with an `agent-browser` someone runs from a plain shell — which is,
+equally, a different install with no access to the plugin's sessions or vault. It is short on
+purpose: a Unix socket path is capped at ~104 bytes, and the plugin's own home is far too deep in
+the workspace to hold one.
 
 | Setting | Default | Purpose |
 |---|---|---|

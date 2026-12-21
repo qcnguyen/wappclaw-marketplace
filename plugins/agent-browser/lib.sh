@@ -19,6 +19,30 @@ fi
 # plain-shell agent-browser's.
 export AGENT_BROWSER_NAMESPACE="${AGENT_BROWSER_NAMESPACE:-${PLUGIN_NAME:-agent-browser}}"
 
+# A Unix socket path is capped at ~104 bytes, and with no XDG_RUNTIME_DIR (a
+# server running as root, a service unit) the daemon falls back to $HOME — the
+# plugin's state/home/, deep inside the workspace — where even a short session
+# name overflows it ("Socket path would be 158 bytes (max 103)"). So the
+# sockets go in a short directory of their own: per server user and per plugin
+# folder (a hash of $PLUGIN_STATE_DIR), so two instances on one box never share
+# one. It is in /tmp, so it must be ours and private: anything else there is
+# refused rather than used. An explicit AGENT_BROWSER_SOCKET_DIR wins.
+if [ -z "${AGENT_BROWSER_SOCKET_DIR:-}" ]; then
+  ab_key="$(printf '%s' "${PLUGIN_STATE_DIR:-$HOME}" | cksum | cut -d' ' -f1)"
+  ab_dir="${TMPDIR:-/tmp}"
+  # A long TMPDIR would bring the same problem back.
+  [ "${#ab_dir}" -le 20 ] || ab_dir=/tmp
+  ab_dir="${ab_dir%/}/ab-$(id -u)-${ab_key}"
+  mkdir -m 700 -p "$ab_dir" 2>/dev/null
+  if [ -d "$ab_dir" ] && [ ! -L "$ab_dir" ] && [ -O "$ab_dir" ]; then
+    chmod 700 "$ab_dir" 2>/dev/null
+    export AGENT_BROWSER_SOCKET_DIR="$ab_dir"
+  else
+    echo "agent-browser: cannot use $ab_dir for its sockets (not a private directory owned by $(id -un))." >&2
+  fi
+  unset ab_key ab_dir
+fi
+
 # Chrome's sandbox: install.sh records whether this host can provide it (see
 # CHROME_SANDBOX in plugin.json). An explicit AGENT_BROWSER_ARGS wins.
 no_sandbox=0

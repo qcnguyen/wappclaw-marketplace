@@ -232,7 +232,7 @@ fi
 # --- The sandbox --------------------------------------------------------------
 # Launch Chrome for real: only that tells whether this host can sandbox it.
 probe() { # extra env for the launch...
-  local s="plugin-install-probe" rc
+  local s="probe" rc
   env "$@" agent-browser --session "$s" --idle-timeout 30s open about:blank >"$state/.probe.log" 2>&1
   rc=$?
   agent-browser --session "$s" close >/dev/null 2>&1
