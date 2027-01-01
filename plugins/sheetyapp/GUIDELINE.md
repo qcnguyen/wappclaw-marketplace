@@ -55,7 +55,8 @@ These words have specific meanings in SheetyApp. Use the companion docs when a r
 - Every command runs as **the SheetyApp account an administrator signed this plugin in with** (admin app → Plugins → sheetyapp → Authenticate). It is not necessarily the person you are chatting with.
 - `shp auth status` (or `--json`) shows which account that is.
 - **You cannot sign in or out.** `shp auth login` and `shp auth logout` are refused. If commands fail with `Session expired` or `Not logged in`, tell the user an administrator has to Authenticate the plugin again.
-- The login belongs to this plugin: a `shp` run from a plain shell is a different, signed-out CLI. Always use the plugin.
+- The login belongs to this plugin, so **run every command in the plugin's environment**: `with-plugin sheetyapp shp auth status`. Where your plugin list marks `shp` as a **direct** command, the bare `shp …` is that same thing and needs no prefix — which is how every example below is written. A `shp` reached any other way is a different, signed-out CLI.
+- `$SHEETYAPP_WEB_URL` exists only inside the plugin's environment. To read it: `with-plugin sheetyapp -c 'echo "$SHEETYAPP_WEB_URL"'`.
 
 ### Delegation (required per workbook)
 The CLI signs in as the client `cli` and can **only access workbooks delegated to it**. The signed-in account grants this in the web app: workbook **Settings → Connected Apps** (`$SHEETYAPP_WEB_URL/workbooks/<workbookId>/settings#connected-apps`), choosing a role for the CLI.
@@ -104,7 +105,7 @@ The default set by `shp workbook use` is stored in the plugin's own config, so i
 - **YAML inputs** (`--yaml`): a file path, or `-` to read from stdin.
 - **`--force`**: skips confirmation on deletes. The CLI is non-interactive in agent shells, so deletes require `--force` — only add it after the user has confirmed.
 - **Errors**: the CLI prints the API's error message; read it and fix the input rather than retrying unchanged.
-- **Files**: relative paths (`-o wb.json`, `--yaml action.yaml`, `--values rows.json`) resolve in the command's working directory — your scratch folder unless you name another. Write YAML and JSON inputs there first, then pass the path.
+- **Files**: relative paths (`-o wb.json`, `--yaml action.yaml`, `--values rows.json`) resolve in the directory your shell is in when the command runs. Write YAML and JSON inputs to your scratch folder first, then pass their absolute paths (or `cd` there).
 - **No prompts**: nothing can answer an interactive prompt. Every command that would ask has a flag instead (`--force` for deletes).
 
 ---
@@ -630,7 +631,7 @@ There is **no `$entity`** variable — use `$_row`.
 
 ## 9. Web App Links
 
-The web app's base URL is in **`$SHEETYAPP_WEB_URL`** (production: `https://go.sheetyapp.com`) — `echo $SHEETYAPP_WEB_URL` if you need to confirm it for this server. Build links from the routes in [sheetyapp-sitemap.md](reference/sheetyapp-sitemap.md), filling in real values (`workbookId` from `shp workbook list`, sheet nameId, IDs). Common ones:
+The web app's base URL is in **`$SHEETYAPP_WEB_URL`** (production: `https://go.sheetyapp.com`) — `with-plugin sheetyapp -c 'echo "$SHEETYAPP_WEB_URL"'` if you need to confirm it for this server. Build links from the routes in [sheetyapp-sitemap.md](reference/sheetyapp-sitemap.md), filling in real values (`workbookId` from `shp workbook list`, sheet nameId, IDs). Common ones:
 
 | Page | Path |
 |------|------|

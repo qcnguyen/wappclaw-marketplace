@@ -14,9 +14,18 @@ There is **no plugin-specific command, flag or syntax to learn**. If you know ho
 to do it with git, that is the command to send. Nothing is rewritten on the way
 through.
 
-Send git through this plugin whenever the repository is in Azure DevOps. The same
-command in a plain shell has no credential and will fail — or hang waiting for a
-username — because the credential exists only inside this plugin.
+Run git through this plugin whenever the repository is in Azure DevOps, by putting
+the plugin's prefix in front of the command:
+
+```bash
+with-plugin git-devops-service-principal git fetch origin
+```
+
+The same command without the prefix is the machine's own git: it has no credential
+and will fail — or hang waiting for a username — because the credential exists
+only inside this plugin. Commands that never talk to the server (`git status`,
+`git log`, `git diff`, `git commit`) need no prefix — though a commit made without
+it is authored as the machine's identity rather than this plugin's.
 
 **Whose account this is.** A service principal, not a person. It sees only what it
 has been granted, and a project or repository it lacks access to is *absent*
@@ -76,10 +85,9 @@ git -C /abs/path/to/repo fetch origin        # or address the repo directly
 `git -C /abs/path <subcommand>` does the same thing for a command that acts on an
 existing clone, and is the tidier form when you are not creating one.
 
-A command that writes to a *relative* path, without a working directory having been
-set, runs in a throwaway directory instead — and the output tells you where its
-files ended up. Nothing is deleted, but nothing else will look there either, so
-treat that message as a mistake to correct rather than a location to keep using.
+A command runs wherever your shell is at that moment, exactly as plain git does.
+So a `git clone <url>` with no `cd` in front of it lands in whatever directory the
+shell happens to be in — which is rarely the one you meant. Decide first.
 
 **These repositories are large.** A full clone of a long-lived product repository
 can exceed the command timeout (15 minutes). Prefer, in order:

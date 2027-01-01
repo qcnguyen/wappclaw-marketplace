@@ -4,6 +4,8 @@ This plugin gives you **agent-browser**: a real headless Chrome you drive one co
 
 Every command starts with `agent-browser`. Run `agent-browser --help` or `agent-browser <command> --help` for the options of the installed version — the help is authoritative where it differs from this document.
 
+**Run every command in this plugin's environment**: `with-plugin agent-browser agent-browser open https://example.com`. Where your plugin list marks `agent-browser` as a **direct** command, the bare `agent-browser …` is that same thing and needs no prefix — which is how every example below is written. Several commands that belong together go in one call with the heredoc form (`with-plugin agent-browser <<'SH'` … `SH`).
+
 Use it for any request to open a website, click through a flow, fill or submit a form, take a screenshot of a page, scrape or extract data from a rendered page, log into a site, or test a web app. For a plain documentation page you only need to read, `agent-browser read <url>` is faster than opening a browser.
 
 ---
@@ -32,20 +34,20 @@ Read `core --full` when a command or flag is not covered here. **Ignore** these 
 
 The browser does not exit between commands: a background daemon keeps it running, with its tabs, cookies and refs, so a sequence of commands acts like one session. It shuts itself down after an hour of inactivity.
 
-**Each command you send runs in a fresh shell.** An `export` in one command is gone in the next, so the upstream advice to `export AGENT_BROWSER_SESSION` does not work here. Instead:
+**Each command runs in an environment of its own.** The plugin's environment is set up for that one command and gone after it, so the upstream advice to `export AGENT_BROWSER_SESSION` does not work here. Instead:
 
 - **Pick one session name per task** — short and specific, e.g. `--session invoice-check` — and pass it on **every** command of that task.
 - **Never work in the default (unnamed) session.** It is shared by every conversation on this server; another task's page may be open in it.
 - Several commands that belong together can go in one call: `agent-browser --session s open https://example.com && agent-browser --session s snapshot -i`.
 - **Close the session when the task is done**: `agent-browser --session s close`. `agent-browser session list` shows what is open.
 
-The browser and everything it stores belong to this plugin, not to the plain shell: an `agent-browser` run outside the plugin is a different install with different sessions.
+The browser and everything it stores belong to this plugin: an `agent-browser` reached any other way than the prefix or the direct command is a different install with different sessions.
 
 ---
 
 ## 3. Where files go
 
-- A command runs in a scratch directory for this turn. A relative path (`screenshot page.png`) lands there and is reported back; the next turn starts somewhere else.
+- A command runs wherever your shell is at that moment, so a relative path (`screenshot page.png`) lands there. `cd` to your scratch folder first, or — better — give an absolute path.
 - **Use absolute paths for anything you keep or refer back to** — screenshots, PDFs, downloads, HAR files, recordings — and tell the person each file's absolute path. These are files on this server; the person sees nothing until you give them the file.
 - There is no visible browser. **A screenshot is how you show a page** (`screenshot --annotate` labels each element with its ref).
 

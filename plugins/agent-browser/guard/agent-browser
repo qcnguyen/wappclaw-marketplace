@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Stands in front of the real `agent-browser` for every command run in this
+# plugin's environment: activate.sh puts this folder first on PATH and records
+# the real binary in AGENT_BROWSER_REAL_BIN.
+#
+# The plugin owns which CLI and Chrome are installed (the 'CLI version' setting
+# and Reinstall). `upgrade` would replace the binary behind the plugin's back,
+# and `install --with-deps` calls plain sudo, which waits on a password nobody
+# will type. Everything else is handed to the real CLI untouched: same arguments,
+# same stdin, same exit status.
+case "${1:-}" in
+  upgrade | install)
+    echo "agent-browser and its Chrome are installed and upgraded by an administrator" >&2
+    echo "(Plugins -> agent-browser -> Reinstall; the 'CLI version' setting picks the version)." >&2
+    echo "'agent-browser doctor' reports what is wrong with the current install." >&2
+    exit 2
+    ;;
+esac
+if [ ! -x "${AGENT_BROWSER_REAL_BIN:-}" ]; then
+  echo "The agent-browser CLI is not available. Install the plugin from the admin app first." >&2
+  exit 127
+fi
+exec "$AGENT_BROWSER_REAL_BIN" "$@"

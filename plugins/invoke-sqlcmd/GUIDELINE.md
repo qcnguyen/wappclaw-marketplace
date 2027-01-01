@@ -16,6 +16,20 @@ method calls. The only thing allowed after it is a pipe into a formatting cmdlet
 
 The same command in a plain shell has no credential and no `Invoke-Sqlcmd` — use this plugin.
 
+**The command is PowerShell, not shell**, so hand it to the plugin as a heredoc,
+where nothing needs escaping (single quotes, `$` variables and `|` all arrive as
+written):
+
+```bash
+with-plugin invoke-sqlcmd <<'PS'
+Invoke-Sqlcmd -Query 'SELECT TOP 10 name, create_date FROM sys.tables ORDER BY create_date DESC'
+PS
+```
+
+One `Invoke-Sqlcmd` command per call. Do not pass it as arguments after the plugin's
+name: your shell would re-quote it before PowerShell ever saw it. The examples below
+show only the PowerShell.
+
 ## Signing in — you usually do nothing
 
 An administrator stores one credential for the plugin (Entra ID service principal,

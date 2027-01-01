@@ -2,7 +2,7 @@
   "name": "invoke-sqlcmd",
   "description": "SQL Server / Azure SQL — run PowerShell Invoke-Sqlcmd commands, signed in with a stored Entra ID (Azure AD) credential or SQL login. Only commands beginning with Invoke-Sqlcmd are accepted.",
   "keywords": ["sql-server", "azure-sql", "sql-query", "database"],
-  "version": "1.1.0",
+  "version": "1.1.1",
   "guideline": "GUIDELINE.md",
   "install": {
     "runtime": "bash",

@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Check the tools this plugin drives, install what is missing, and prepare its
-# working directory.
+# Check the tools this plugin drives and install what is missing.
 #
 # There is usually nothing to download: git and curl are on any box that could run
 # this server. So this script's job is mostly the other half of an install —
@@ -177,20 +176,12 @@ echo
 #
 # Nowhere this plugin decides. There is deliberately no setting for it: the caller
 # says where it wants to work, in the command, because it is the caller that knows
-# where its files belong. All the install has to check is that the floor exists.
-work="${PLUGIN_STATE_DIR:-.}/work"
-if mkdir -p "$work" 2>/dev/null; then
-  echo "Checkout location: whatever the command says."
-  echo "  This plugin has no default location and no setting for one — a command gives an"
-  echo "  absolute path (e.g. 'cd /abs/path && git clone <url>')."
-  echo "  A command that writes to a relative path instead gets a throwaway directory"
-  echo "  under $work, and the command's output says where its files ended up."
-else
-  echo "Could not create $work" >&2
-  echo "  The plugin needs it as a fallback working directory. Check the permissions on" >&2
-  echo "  the plugin's state folder." >&2
-  fail=1
-fi
+# where its files belong. So there is nothing to create or check here, only to say.
+echo "Checkout location: whatever the command says."
+echo "  This plugin has no default location and no setting for one — a command gives an"
+echo "  absolute path (e.g. 'cd /abs/path && git clone <url>')."
+echo "  A command that writes to a relative path writes into the directory the shell"
+echo "  is in at that moment, exactly as plain git does."
 
 # Nothing needs to go on PATH today. The file is still written, because every
 # other script sources it and a plugin that later provisions a binary should have

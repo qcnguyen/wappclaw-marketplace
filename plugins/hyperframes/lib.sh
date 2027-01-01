@@ -12,11 +12,11 @@ fi
 # **Everything the CLI keeps is the plugin's own.** The HeyGen sign-in
 # (~/.hyperframes/credentials), the pinned Chrome (~/.cache/hyperframes) and the
 # media ledger all resolve from $HOME, and the platform points HOME at
-# state/home/ for every script. So a `hyperframes` run from the plain shell is a
-# different, signed-out CLI with no Chrome of its own.
+# state/home/ for every script. So a `hyperframes` started outside this plugin's
+# environment is a different, signed-out CLI with no Chrome of its own.
 #
-# Sourced by install.sh's Chrome step, auth.sh, auth-status.sh and run.sh, which
-# must agree on that home: a Chrome or a login written under one home and read
+# Sourced by install.sh's Chrome step, auth.sh, auth-status.sh and activate.sh
+# (which run.sh sources in turn), which must agree on that home: a Chrome or a login written under one home and read
 # under another is never found.
 
 # The plugin owns which CLI is installed (Reinstall upgrades it), and the skills

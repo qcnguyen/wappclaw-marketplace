@@ -15,7 +15,7 @@ The marketplace **contains the source code** of every item it offers. Each item 
 my-marketplace/
 ├── marketplace.json          ← the index (required for anything beyond a plain plugin repo)
 ├── plugins/
-│   ├── acme-crm/             ← one plugin: plugin.json, GUIDELINE.md, install.sh, run.sh, …
+│   ├── acme-crm/             ← one plugin: plugin.json, GUIDELINE.md, install.sh, activate.sh, …
 │   │   └── icon.svg          ← optional; shown on the card
 │   └── acme-billing/
 ├── mini-apps/                ← later: one folder per mini-app (app.json, index.html, api/, …)

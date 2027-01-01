@@ -3,7 +3,20 @@
 A **plugin** gives the agent a tool it does not otherwise have — a CLI, an API, a
 system with a login. It bundles four things into one folder: how to *install* the
 tool, how a human *signs it in*, a *guideline* that teaches the agent to use it,
-and a *run* handler that executes commands against it.
+and an *activate* script that prepares the environment a command against it runs
+in.
+
+The agent then runs the tool's own commands from its shell, behind one prefix:
+
+```bash
+with-plugin m365 m365 spo site list --output json
+```
+
+`with-plugin <your plugin>` is the platform's. It sets up your plugin's environment
+for that one command — the tool on `PATH`, signed in, your settings in place — and
+runs the command exactly as written. A plugin can also offer its tool **by its bare
+name** (`m365 spo site list`), which is the same thing without the prefix; see
+[Commands by their bare name](#commands-by-their-bare-name).
 
 Four plugins were built while writing this, in deliberately different shapes.
 The two most instructive are reproduced in full in
@@ -29,7 +42,7 @@ described here because their lessons recur below:
   **credential handler** for a tool that is **already on the machine** (`git`): a
   service principal's id and secret arrive as settings, and each command gets a
   freshly minted access token. Nothing interactive, nothing written to disk, and
-  **nothing added to the command's vocabulary** — the agent sends ordinary `git`.
+  **nothing added to the command's vocabulary** — the agent runs ordinary `git`.
   It is the example to follow when the tool exists and only the credential is
   missing, which is a large share of real cases.
 
@@ -66,7 +79,8 @@ my-plugin/
   install.sh       # provisions the tool
   auth.sh          # interactive sign-in (optional)
   auth-status.sh   # "is it signed in?" probe (optional)
-  run.sh           # executes one command
+  activate.sh      # prepares the environment for one command
+  run.sh           # the same, for servers from before activate (optional)
   lib.sh           # anything the scripts share (optional)
 ```
 
@@ -76,7 +90,7 @@ belongs to the plugin at runtime — see [State](#state).
 
 The folder name comes from `name`, lowercased with everything outside
 `[a-z0-9_-]` turned into a dash, capped at 64 characters. That slug is the plugin's
-id: it is what the agent passes to `run-plugin`, so keep `name` short and typeable.
+id: it is what the agent types after `with-plugin`, so keep `name` short and typeable.
 
 ## `plugin.json`
 
@@ -100,10 +114,15 @@ id: it is what the agent passes to `run-plugin`, so keep `name` short and typeab
     "statusScript": "auth-status.sh"     // exit 0 = signed in
   },
 
-  "run": {                               // omit and the plugin can run nothing
-    "runtime": "bash",
+  "activate": {                          // prepares the environment for one command
+    "script": "activate.sh"              // bash, sourced — see below
+  },
+  "commands": ["m365"],                  // programs offered by their bare name
+
+  "run": {                               // optional: the older way in, for servers
+    "runtime": "bash",                   //   from before `activate`
     "script": "run.sh",
-    "timeoutMs": 300000                  // default 3 min
+    "timeoutMs": 300000                  // how long one command may run
   },
 
   "settings": [                          // configuration — readable back
@@ -132,13 +151,20 @@ Every field except `name` is optional, and each is independent — there is no
 with `auth.script` has an interactive login; one without it does not. Nothing
 declares a fact a file already answers, so nothing can disagree with the folder.
 
+A plugin can run commands when it has `activate` or `run`; with neither, it can
+install and sign in and nothing more. **Write `activate`, and keep a `run` beside
+it** for as long as servers from before `activate` matter to you — those ignore
+the keys they do not know and use `run`. The time limit for one command is
+`run.timeoutMs`, or `activate.timeoutMs` when there is no `run`; with neither, a
+command is bounded only by the shell tool that ran it.
+
 Paths are relative to the plugin folder and cannot escape it.
 
 ### `keywords`
 
 The capabilities the plugin covers, as a short index the agent keeps in
-context. Every enabled plugin's keywords are written into `run-plugin`'s tool
-description and the `get-plugin-instruction` skill, both of which the agent sees
+context. Every enabled plugin's keywords are written into the agent's standing
+instructions and the `get-plugin-instruction` skill, both of which the agent sees
 on every turn — so a request that mentions `sharepoint` sends it to look into
 the plugin that covers SharePoint instead of answering from memory or trying the
 shell. The description says what the plugin *is*; keywords say what a user
@@ -153,26 +179,33 @@ might *ask for* that it can do.
 - Name capabilities and products a user would say (`jira`, `sprint-board`,
   `entra-users`), not your plugin's internals.
 
-## The four scripts
+## The scripts
 
-All of them run with:
+All of them get the same environment:
 
 | | |
 |---|---|
-| **cwd** | the plugin folder |
 | **`PLUGIN_NAME`** | the slug |
 | **`PLUGIN_DIR`** | absolute path of the plugin folder |
 | **`PLUGIN_STATE_DIR`** | absolute path of `state/` — yours to write into |
-| **`PLUGIN_HOME`** | a private `$HOME` you may adopt — see [whose credentials](#whose-credentials-are-they) |
-| **`PLUGIN_CWD`** | the directory this command is running in, already applied — see [cwd](#cwd-is-handled-for-you) |
+| **`HOME`** / **`PLUGIN_HOME`** | a private home inside `state/` — see [whose credentials](#whose-credentials-are-they) |
+| **`PLUGIN_REAL_HOME`** | the server user's real home, for when you need it deliberately |
+| **`PLUGIN_CWD`** | the directory the command is running in — see [where a command runs](#where-a-command-runs) |
 | **settings** | each declared setting under its own `key` (declared `default` if unset) |
 | **secrets** | each declared secret under its own `key` |
-| **stdout + stderr** | combined; this is the result |
-| **exit code** | non-zero marks the call failed |
 
-They are invoked as `bash -l <script>` — a **login** shell, so `/etc/profile` and
-the server user's profile are sourced. That matters more than it sounds: see
-[PATH](#the-path-problem).
+They are started two different ways, and the difference shapes how each is written:
+
+| | started as | in which directory |
+|---|---|---|
+| `install.sh`, `auth.sh`, `auth-status.sh` | `bash -l <script>` — a process of its own, in a **login** shell | the plugin folder |
+| `activate.sh` | **sourced** into the shell that is about to run the command | wherever the caller is |
+| `run.sh` (the older way in) | `bash -l <script>` | wherever the caller asked for |
+
+A login shell means `/etc/profile` and the server user's profile are sourced. That
+matters more than it sounds: see [PATH](#the-path-problem). For the executed
+scripts, stdout and stderr combined are the result and a non-zero exit marks the
+call failed.
 
 ### `install.sh`
 
@@ -284,59 +317,219 @@ Omit it if there is no cheap way to ask. `authenticated` is then `undefined`, an
 the admin page says "we cannot tell" rather than claiming "not signed in" — a
 different and more honest statement.
 
-### `run.sh`
+### `activate.sh`
 
-The one the agent reaches. It gets the command in `PLUGIN_COMMAND` (and as JSON on
-stdin), and **runs it as written**:
+The one that matters to the agent. It **prepares your plugin's environment for one
+command, and runs nothing itself**. `with-plugin <your plugin> <command>` asks the
+server for your plugin's environment (the table above), sources this script, and
+then runs the command — as a program of its own, with its own arguments, stdin and
+exit status.
 
 ```bash
-eval "$PLUGIN_COMMAND"
+# activate.sh — sourced, never executed
+. "$PLUGIN_DIR/lib.sh"                     # puts the tool on PATH (state/env.sh)
+command -v m365 >/dev/null 2>&1 || {
+  echo "The m365 CLI is not available. Install the plugin from the admin app first." >&2
+  return 1
+}
+export CLIMICROSOFT365_PROMPT=false        # nobody can answer a prompt
 ```
 
-That verbatim contract is the design, not laziness. See below.
+Because it is sourced into a shell that is not yours, it has rules an ordinary
+script does not:
+
+- **It runs nothing.** No `eval`, no command. It prepares; the caller runs.
+- **`return`, never `exit`.** A non-zero `return` stops the command from running,
+  and whatever you printed to stderr is what the agent reads — so print the fix
+  ("not configured: set X in Plugins → … → Settings").
+- **Export what the command needs.** The command is a separate program: a plain
+  shell variable or a function you define does not reach it. `export JIRA_BASE`,
+  `export PATH=…`.
+- **Do not `cd`.** Where the command runs is the caller's — see
+  [where a command runs](#where-a-command-runs).
+- **Name your own variables for your plugin** (`azdo_access_token`, not `token`)
+  and `unset` the ones the command has no use for. You share the shell for a
+  moment, and a leftover is in the command's environment.
+- **Be quick, and be quiet.** It runs before *every* command, so a slow step is
+  paid on every call: cache what can be cached (the Jira example caches the site's
+  cloud id in `state/`), and compare before you re-login (the
+  [`az` fingerprint](#excerpt-the-az-fingerprint-trick)). Anything you print to
+  stdout lands in front of the command's own output, so print nothing on success.
+
+**Unset the credential when the command does not need it.** The usual shape is
+that the long-lived secret *makes* something — a stored login, a short-lived
+token, a `.netrc` — and the command needs only that. Once it is made, drop the
+secret:
+
+```bash
+jira_write_netrc || return 1    # the credential, where curl finds it by itself
+export JIRA_BASE                # the one value the command cannot guess
+unset JIRA_API_TOKEN            # the command has no use for the token itself
+```
+
+The agent's own shell never holds your secrets either way — they exist only inside
+the one command `with-plugin` runs. But the agent writes that command, so without
+the `unset` a command that prints its environment (`env`, a debug flag) prints the
+secret into a transcript.
+
+**It is skipped when it has already run.** A command running inside your plugin's
+environment that calls your plugin again — a script calling `m365` three times —
+does not fetch the environment or source this script a second time.
+
+#### How a command arrives
+
+There are three forms, and your script is the same for all of them:
+
+```bash
+with-plugin jira curl -sn https://example.atlassian.net/…        # arguments
+with-plugin jira -c 'curl -sn "$JIRA_BASE/rest/api/3/myself"'    # one command line
+with-plugin jira <<'SH'                                          # command lines on stdin
+curl -sn -X POST -H 'Content-Type: application/json' \
+  -d '{"fields":{"summary":"Printer on fire"}}' "$JIRA_BASE/rest/api/2/issue"
+SH
+```
+
+- **Arguments** are run directly: nothing is re-parsed, and the command's stdin is
+  the caller's (`cat page.js | with-plugin agent-browser agent-browser eval --stdin`).
+- **A command line** (`-c`, or stdin) is run by a new `bash` *inside* your
+  environment. That is the form for a command that names a variable you export —
+  the caller's shell would have expanded `$JIRA_BASE` to nothing before your plugin
+  ever ran. It sees exactly what you **exported**.
+
+If your plugin exports a variable the agent is meant to use, **say in your
+guideline that commands go in as a command line**; it is the one thing about the
+mechanism that depends on your plugin. See the Jira guideline.
+
+#### Where a command runs
+
+In the directory the caller's shell is in, exactly as if the plugin were not
+there. `PLUGIN_CWD` tells you which, if you care. **Do not `cd` anywhere, and do
+not add a setting for it.** Where output belongs is knowledge the *caller* has and
+you do not: its conversation's `tmp/`, its task run's folders, the checkout it is
+already working in. An earlier version of the Azure DevOps example shipped a
+`Default working directory` setting for exactly one release, and then a scratch
+directory of its own; both were a plugin deciding something it has no basis for.
+
+The one refusal is the platform's: a command will not run with the current
+directory inside the plugins folder, because a relative write there (`git clone
+<url>`, `tar xf`) would land in a bundle the API lists and the file viewer serves.
+
+If a command writes files, tell the agent in your guideline to `cd` first or use
+absolute paths. That is all there is to it.
+
+### `run.sh`
+
+**The older way in, and now optional.** Before `activate`, a plugin had a `run`
+handler: a script that prepared the environment *and* evaluated the command, which
+it was handed as a string in `PLUGIN_COMMAND` (and as JSON on stdin). `with-plugin`
+never starts it when you have an `activate.sh`; what still does is the retiring
+`run-plugin` tool, and a server from before `with-plugin`. Keep one for those —
+and make it nothing but your activate script plus an `eval`, so the two cannot
+drift:
+
+```bash
+#!/usr/bin/env bash
+set -uo pipefail
+. "${PLUGIN_DIR:-$(dirname "$0")}/activate.sh" || exit $?
+
+set +u +o pipefail   # the command runs under default shell semantics
+eval "${PLUGIN_COMMAND:?no command given}"
+```
 
 **Relax your own shell options before the `eval`.** `set -u` and `pipefail` are
 right for the script; applied to the agent's command they misreport it. `pipefail`
 is the sharp one, and it shipped as a bug: a command ending `| head -3` kills the
 producer with SIGPIPE the moment `head` has what it asked for, so the pipeline
 exits **141** and the platform marks a command that did exactly the right thing as
-a failure. Piping a long listing into `head` or `jq` is the normal shape of a
-command, so this is wrong more often than it is right.
+a failure.
+
+**When `run` is still the right and only handler: the command is not a shell
+command.** The `invoke-sqlcmd` plugin takes *PowerShell*. There is nothing to
+"activate and then run" in the agent's shell, so it has a `run.sh` and no
+`activate.sh`: `with-plugin` hands the command line to the script, which checks it
+and passes it to `pwsh`. Its guideline tells the agent to send the command as a
+heredoc, where nothing is re-quoted on the way:
 
 ```bash
-set +u +o pipefail   # the command runs under default shell semantics
-eval "$PLUGIN_COMMAND"
+with-plugin invoke-sqlcmd <<'PS'
+Invoke-Sqlcmd -Query 'SELECT @@VERSION'
+PS
 ```
 
-**cwd is handled for you — do not `cd` anywhere.** A `run.sh` needs no working
-directory logic of any kind, and adding some is a mistake worth spelling out
-because two versions of this plugin system's own example got it wrong.
+### Commands by their bare name
 
-The platform puts your process in the right directory before your script starts:
-the one the caller named through `run-plugin`'s `cwd`, or — when the caller named
-none — `<the turn's tmp>/<your plugin>`, the same scratch folder the agent has
-already been told to use for intermediate files. If your command leaves anything
-there, the platform appends that path to your output, so nothing gets lost.
-`PLUGIN_CWD` tells you where you are, if you care.
+If your plugin's tool is a program **of its own** — `m365`, `az`, `shp` — declare
+it:
 
-Two things you might reach for, and shouldn't:
+```json
+"commands": ["m365"]
+```
 
-- **A setting for it.** Where output belongs is knowledge the *caller* has and you
-  do not: its conversation's `tmp/`, its task run's folders, the checkout it is
-  already working in. A configured location is one nobody asked for and nobody
-  thinks to look in. This example shipped a `Default working directory` setting for
-  exactly one release.
-- **A scratch directory of your own.** It works, and it still leaves every other
-  plugin author to rediscover the same trap — a command that writes to a relative
-  path (`git clone <url>`, `tar xf`, a build) would otherwise land **inside your
-  bundle**, which the API lists and the file viewer serves. That is the platform's
-  job precisely because it is everyone's problem, and it now does it.
+The platform then generates a small launcher of that name for the agent's shell.
+Running the bare `m365 …` is exactly `with-plugin m365 m365 …`: same environment,
+same arguments, same stdin. The gain is real — the agent types the command every
+piece of documentation shows, a script that calls `m365` just works, and one
+plugin's command can be used inside another's.
 
-So the whole of it is:
+You only *offer* the name. Each server decides, per command:
+
+- **On by default** when the name is new to that machine — no program of that name
+  on the server's `PATH`, and no other plugin providing it. The decision is taken
+  when your install has finished (your install is often what puts the program
+  there, privately), and kept.
+- **Off by default** when a program of that name already exists there. Taking over
+  `az` on a machine that has its own `az` changes what an existing command means,
+  which is an administrator's decision, not a side effect of installing a plugin.
+  They can switch it on (or off) on the plugin's page.
+
+So **never assume the bare name works**: the agent is told, per plugin, which
+commands are direct on this server, and `with-plugin <id>` always works. Write
+your guideline's examples as the tool's own commands and say once that they run
+behind the prefix unless marked direct.
+
+**Do not declare a shared tool.** `git`, `curl`, `python`, `node`: a plugin that
+wraps one of those is a credential handler, and its commands are reached through
+the prefix only (`with-plugin jira curl …`). A few names are refused outright
+(`sudo`, `bash`, `env`, the platform's own wrappers), names are one path segment,
+and a manifest with `commands` needs an `activate` or a `run`.
+
+### Refusing a subcommand: a guard on `PATH`
+
+Some subcommands of your tool should not be run by an agent at all: `shp auth
+login` would wait on a browser nobody is watching and then swap the account for
+everyone; `agent-browser upgrade` would replace a binary the plugin installed.
+
+A `run.sh` used to refuse these by looking for the text in `PLUGIN_COMMAND`. That
+no longer covers anything: a command arrives as arguments, or inside a pipeline, or
+from a script three levels down. **Put the refusal where every one of them ends up
+— in front of the program itself:**
 
 ```bash
-eval "$PLUGIN_COMMAND"   # you are already in the right place
+# guard/shp — a program named like the tool
+if [ "${1:-}" = "auth" ]; then
+  case "${2:-}" in
+    login | logout)
+      echo "Signing in and out is done by an administrator (Plugins -> sheetyapp -> Authenticate)." >&2
+      exit 2 ;;
+  esac
+fi
+exec "$SHEETYAPP_SHP_BIN" "$@"       # everything else: the real CLI, untouched
 ```
+
+```bash
+# activate.sh — record the real binary, then put the guard first on PATH
+[ -x "${SHEETYAPP_SHP_BIN:-}" ] || SHEETYAPP_SHP_BIN="$(command -v shp)"
+export SHEETYAPP_SHP_BIN
+[ -x "$PLUGIN_DIR/guard/shp" ] || chmod +x "$PLUGIN_DIR/guard/shp"   # bundles arrive without +x
+export PATH="$PLUGIN_DIR/guard:$PATH"
+```
+
+`auth.sh` and `install.sh` do not source `activate.sh`, so an administrator's own
+sign-in and reinstall still reach the real program. Three details: record the real
+binary **before** adding the guard's folder (and keep the answer if the script runs
+twice), or the guard finds itself; a bundle's files are written without the execute
+bit, so set it; and say in your guideline that those subcommands are refused, so the
+agent does not try.
 
 ## The guideline is documentation for *your tool*
 
@@ -346,26 +539,39 @@ This is the part most easily done badly, so it gets its own section.
 documentation for the underlying tool** — the command vocabulary, the flags, the
 traps — exactly as you would for a human colleague.
 
-**Do not document `run-plugin` in it.** No `run-plugin({ plugin: …, command: … })`
-examples, no tool-call syntax. The generated `get-plugin-instruction` skill already
-teaches the agent that mechanism, once, for every plugin. Your guideline repeating
-it is a copy that drifts.
+**Do not re-teach the mechanism in it.** The platform tells the agent, once, for
+every plugin, that a plugin's commands run from the shell behind `with-plugin
+<id>`, what the three forms are, and which commands are direct on this server.
+Your guideline repeating that is a copy that drifts. And **never tell the agent to
+call `run-plugin`**: that was an earlier tool for the same job and is being
+retired.
 
-✅ Write this:
+✅ Write the tool's own commands:
 
 ```
 m365 spo site list --output json
 m365 entra user get --userName someone@contoso.com --output json
 ```
 
-❌ Not this:
+❌ Not tool-call syntax, and not a vocabulary of your own:
 
 ```
-run-plugin({ plugin: "m365", action: "cli", args: { command: "spo site list" } })
+run-plugin({ plugin: "m365", command: "m365 spo site list" })
 ```
 
-**Include the command prefix** (`m365 …`, `gh …`, `kubectl …`). The command runs
-verbatim, so what you write is literally what executes — and a prefix the agent has
+What *does* belong in it is the little that depends on your plugin — one short
+passage near the top, with one real example:
+
+- **That the commands run in the plugin's environment**, and what a command that
+  does not looks like. For a CLI that holds a login this is the commonest failure
+  there is: an `m365` reached some other way is a signed-out CLI.
+- **Which form to use, when it is not free.** If the agent is meant to use a
+  variable you export (`$JIRA_BASE`), commands must go in as a command line — show
+  the heredoc once. If your command is not shell at all (PowerShell), the same.
+- **That output lands where the shell is**, if your tool writes files.
+
+**Include the tool's own name** (`m365 …`, `gh …`, `kubectl …`). The command runs
+verbatim, so what you write is literally what executes — and a name the agent has
 to remember to add is a rule that will eventually be forgotten.
 
 What a good guideline covers:
@@ -401,7 +607,8 @@ schema, and the agent called `{ plugin, action, args }`. It works, and it is wor
 
 With a command, the plugin adds **environment, not translation**: the tool is
 installed, on `PATH`, and signed in. Nothing is rewritten, so nothing has to be
-debugged through.
+debugged through. `activate` is that idea taken to its end: the plugin does not
+even see the command.
 
 **The same mistake has a subtler form: a helper you expose to the command.** The
 Azure DevOps plugin briefly put a shell function (`azdo_api`) in front of the
@@ -418,7 +625,7 @@ you have ever used.
 ## The PATH problem
 
 The commonest way a plugin breaks: `install.sh` puts a binary somewhere, and
-`run.sh` cannot find it.
+the command cannot find it.
 
 The server's environment is not your shell's. `npm config get prefix` is routinely
 a root-owned `/usr/local` while the server runs as someone else, and a prefix whose
@@ -437,9 +644,13 @@ The pattern in `m365/install.sh`:
 # install.sh
 printf 'export PATH="%s:$PATH"\n' "$bin_dir" > "$PLUGIN_STATE_DIR/env.sh"
 
-# lib.sh, sourced by run.sh / auth.sh / auth-status.sh
+# lib.sh, sourced by activate.sh / auth.sh / auth-status.sh
 [ -f "$PLUGIN_STATE_DIR/env.sh" ] && . "$PLUGIN_STATE_DIR/env.sh"
 ```
+
+`activate.sh` needs this more than the others did. It is sourced into the shell
+the *agent* is using, whose `PATH` is not the one your install saw — so "it was on
+`PATH` when I installed it" says nothing about the moment a command runs.
 
 That way the plugin uses the binary its own install produced, rather than depending
 on how the server happened to be started.
@@ -579,14 +790,18 @@ because the plugin boundary that holds for `settings` and `secrets` does not hol
 for a credential the plugin never sees.
 
 **You get one whether you want it or not, and you do not write a line for it.**
-`HOME` is `state/home/` for all four of your scripts, set by the platform. Anything
-resolving `~` lands inside your plugin, so a wrapped CLI's login is genuinely the
-plugin's.
+`HOME` is `state/home/` for every one of your scripts — and for the command
+`with-plugin` runs — set by the platform. Anything resolving `~` lands inside your
+plugin, so a wrapped CLI's login is genuinely the plugin's.
 
-It is forced rather than offered because your three runtime scripts have to agree:
-a login written under one home and read under another can never be signed in, and a
-plugin that got that right in `auth.sh` and wrong in `run.sh` would authenticate and
-then report itself signed out with nothing to point at.
+It is forced rather than offered because your runtime scripts have to agree: a
+login written under one home and read under another can never be signed in, and a
+plugin that got that right in `auth.sh` and wrong in `activate.sh` would
+authenticate and then report itself signed out with nothing to point at.
+
+The other half of this is what the *agent's* shell does not get: nothing. The
+switch to your plugin's home, settings and secrets happens for the one command and
+is gone with it. Two plugins' tools in one pipeline each get their own home.
 
 **`PLUGIN_REAL_HOME` is exported too**, and that is your escape hatch for the two
 things the private home costs:
@@ -639,8 +854,8 @@ Two caveats. It is **not a sandbox**: a tool resolving the home directory throug
 sets `XDG_CONFIG_HOME`/`XDG_CACHE_HOME`, those keep pointing at the real home and a
 tool honouring them will follow — set them yourself if that matters to your tool.
 
-**Say so in your guideline if this changes what the agent can do.** A CLI the agent
-can no longer drive through the plain shell is a fact worth stating.
+**Say so in your guideline.** A CLI that is signed in only behind your plugin's
+prefix (or its direct command) is a fact worth stating, with the one-line example.
 
 ## State
 
@@ -667,11 +882,19 @@ curl -sN localhost:8787/acp-admin/plugins/sessions/$SID/stream
 Then in the admin app: install, authenticate, and read the guideline in the viewer
 (that pane renders the same file the agent gets).
 
+Then the Shell tab of the plugin's page: it lists each command you declared and
+says, per command, whether it is on the agent's shell by its bare name here and
+why not when it is not.
+
 Finally, test the part that matters — **ask the agent something in a chat and watch
-which tools it reaches for.** You want to see `get-plugin-instruction`, then a
-`Read` of your guideline, then `run-plugin`. If it reaches for Bash instead, your
-guideline has not made the plugin's job clear enough, or a competing skill is
-telling it something else.
+what it runs.** You want to see `get-plugin-instruction`, then a `Read` of your
+guideline, then a shell command that starts with `with-plugin <your id>` (or your
+bare command, where it is direct). If it runs your tool with no prefix where the
+command is not direct, your guideline has not said clearly enough that the tool
+works only in the plugin's environment, or a competing skill is telling it
+something else. `with-plugin` itself only works in a shell the server started —
+the agent's — so a chat is also the way to try a command by hand: ask the agent to
+run it.
 
 ## A minimal plugin
 
@@ -683,15 +906,24 @@ telling it something else.
   "keywords": ["github", "issues", "pull-requests", "gh"],
   "install": { "runtime": "bash", "script": "install.sh" },
   "auth": { "runtime": "bash", "script": "auth.sh", "statusScript": "auth-status.sh" },
+  "activate": { "script": "activate.sh" },
+  "commands": ["gh"],
   "run": { "runtime": "bash", "script": "run.sh" }
 }
 ```
 
 ```bash
-# run.sh
-set -uo pipefail
+# activate.sh — sourced; prepares, runs nothing
 [ -f "$PLUGIN_STATE_DIR/env.sh" ] && . "$PLUGIN_STATE_DIR/env.sh"
-command -v gh >/dev/null 2>&1 || { echo "gh is not installed." >&2; exit 1; }
+command -v gh >/dev/null 2>&1 || { echo "gh is not installed." >&2; return 1; }
+export GH_PROMPT_DISABLED=1
+```
+
+```bash
+# run.sh — only for servers from before `activate`
+set -uo pipefail
+. "${PLUGIN_DIR:-$(dirname "$0")}/activate.sh" || exit $?
+set +u +o pipefail
 eval "${PLUGIN_COMMAND:?no command given}"
 ```
 
@@ -723,11 +955,21 @@ Everything else is `GUIDELINE.md` — which, for a plugin like this, is mostly
       **verified signed out as well as signed in**, not just assumed from `$?`
 - [ ] `keywords` name what a user would ask for (one word each, hyphens for
       spaces, 64 characters in total) — not the plugin's internals
-- [ ] `run.sh` runs `$PLUGIN_COMMAND` verbatim
-- [ ] `GUIDELINE.md` documents the **tool**, with command prefixes, and no
-      `run-plugin` syntax
+- [ ] `activate.sh` only prepares: no command, no `cd`, `return` not `exit`,
+      everything the command needs **exported**, nothing printed on success
+- [ ] `activate.sh` is fast enough to run before every command, and `unset`s any
+      secret the command has no use for
+- [ ] `commands` lists your tool's own program names — and no shared tool (`git`,
+      `curl`)
+- [ ] A subcommand the agent must not run is refused by a guard on `PATH`, not by
+      matching the command's text
+- [ ] `run.sh`, if you keep one, is `activate.sh` plus `eval "$PLUGIN_COMMAND"`
+- [ ] `GUIDELINE.md` documents the **tool**, with its own command names, says once
+      how a command reaches the plugin's environment, and never mentions
+      `run-plugin`
 - [ ] No secret reaches a command line or the plugin folder
-- [ ] An agent in a real chat picks the plugin over the shell
+- [ ] An agent in a real chat runs your commands behind `with-plugin <id>` (or the
+      bare name where it is direct)
 
 ## Two things to keep in mind
 
@@ -736,11 +978,11 @@ sandbox.** That is deliberate — a plugin's job is to run things — but it mea
 installing one is a trusted-admin action, and a plugin you did not write deserves
 the same reading as any script you would `sudo`.
 
-**`bash` is the only runtime implemented.** `pwsh`, `node` and `python` are accepted
-by the manifest schema and refused at execution with a named error. Adding one is a
-single entry in the `RUNTIMES` table in
-`src/drivers/plugins.ts` in the server — the runtime is already carried
-through everywhere else.
+**`bash` is the only runtime.** An `activate` script is bash by definition — it is
+sourced into a bash shell. For `install`, `auth` and `run`, `pwsh`, `node` and
+`python` are accepted by the manifest schema and refused at execution with a named
+error. A tool written in something else is still wrapped with bash scripts; the
+`invoke-sqlcmd` plugin is PowerShell behind four of them.
 
 ## Appendix: the worked examples
 Two of the example plugins referenced throughout this document, every file
@@ -749,10 +991,15 @@ verbatim — each is a complete folder you can recreate and import as-is:
 - **`m365`** — a CLI that holds its own login. Shows nearly every rule above:
   installing into a fallback prefix and recording it in `state/env.sh`, borrowing
   `PLUGIN_REAL_HOME` for npm, a status probe that reads output rather than `$?`,
-  and several sign-in modes driven by one `options` setting with `showWhen`.
+  several sign-in modes driven by one `options` setting with `showWhen`, and a
+  tool offered by its bare name (`commands`).
 - **`jira`** — a credential handler for an HTTP API, where the tool is plain
   `curl`. Shows a secret reaching commands through a `0600` `.netrc` instead of a
-  command line, and a probe that checks the HTTP status of a real call.
+  command line, an `activate.sh` that exports the one value a command cannot guess
+  and unsets the token, and a probe that checks the HTTP status of a real call.
+
+For a guard in front of a CLI, read `plugins/sheetyapp/guard/shp` and its
+`activate.sh` in this repository.
 
 ### Example: m365
 
@@ -763,7 +1010,7 @@ verbatim — each is a complete folder you can recreate and import as-is:
   "name": "m365",
   "description": "Microsoft 365 — read and manage SharePoint, Teams, Entra ID and Outlook through the CLI for Microsoft 365.",
   "keywords": ["sharepoint", "teams", "entra", "outlook", "onedrive", "m365"],
-  "version": "2.4.0",
+  "version": "2.5.0",
   "guideline": "GUIDELINE.md",
   "install": {
     "runtime": "bash",
@@ -780,6 +1027,10 @@ verbatim — each is a complete folder you can recreate and import as-is:
     "script": "run.sh",
     "timeoutMs": 300000
   },
+  "activate": {
+    "script": "activate.sh"
+  },
+  "commands": ["m365"],
   "settings": [
     {
       "key": "CLIMICROSOFT365_AUTHTYPE",
@@ -837,14 +1088,23 @@ a command-line client for Microsoft 365, installed and signed in. Through it you
 can read and manage SharePoint sites and files, Teams, Entra ID (Azure AD) users
 and groups, Outlook mail and calendars, Planner and OneDrive.
 
-Send `m365 …` commands, exactly as you would type them at a terminal. They run
+Write `m365 …` commands exactly as you would type them at a terminal. They run
 verbatim.
 
-**Only through `run-plugin`.** This plugin's sign-in lives in the plugin's own
-folder, not in the server user's home directory — so `m365` run any other way (the
-shell tool, a Bash command, a script) is a *signed-out* CLI and every call will
-fail on authentication. There is no fallback and nothing to work around: if you
-need this account, the command goes through `run-plugin`.
+**Only in this plugin's environment.** The sign-in lives in the plugin's own
+folder, not in the server user's home directory. So every command runs behind the
+plugin's prefix:
+
+```bash
+with-plugin m365 m365 status --output json
+```
+
+Where your plugin list marks `m365` as a **direct** command, the bare `m365 …` is
+that same thing and needs no prefix. An `m365` reached any other way is a
+*signed-out* CLI and every call will fail on authentication. There is no fallback
+and nothing to work around.
+
+The rest of this document shows the commands themselves:
 
 ```
 m365 status --output json
@@ -925,8 +1185,10 @@ m365 spo file get --webUrl "https://contoso.sharepoint.com/sites/marketing" \
 
 ## When authentication fails
 
-First check you are not running `m365` outside `run-plugin` — that CLI is signed
-out by design and is the commonest cause of an auth error here.
+First check the command really ran in this plugin's environment — behind
+`with-plugin m365`, or as a bare `m365` that your plugin list marks direct. Any
+other `m365` is signed out by design, and that is the commonest cause of an auth
+error here.
 
 You cannot sign this plugin in. Sign-in happens in the admin app (Plugins → m365 →
 Authenticate) — either a device-code flow a human completes in a browser, or a
@@ -1485,32 +1747,69 @@ want="${CLIMICROSOFT365_AUTHTYPE:-deviceCode}"
 exit 0
 ````
 
-#### `m365/run.sh`
+#### `m365/activate.sh`
 
 ````bash
-#!/usr/bin/env bash
-# Run one m365 command. The command arrives in the environment (PLUGIN_COMMAND)
-# and on stdin as JSON — never on this script's command line, so nothing a
-# caller sends is visible in `ps`.
+# Prepare the m365 environment for one command. **Sourced, never executed.**
 #
-# It is executed **as written**. That is the contract the guideline is built on:
-# what the agent sends is what runs, so the guideline can document the real CLI
-# rather than a translation nobody can debug through. All this script adds is
-# what the plugin exists for — the binary on PATH, and the account signed in.
-set -uo pipefail
+# `with-plugin m365 …` sources this just before the command runs — and so does the
+# bare `m365` where the direct command is switched on, which is the same thing —
+# and run.sh sources it too, so there is one definition of "the plugin's
+# environment" however a command arrives.
+#
+# The rules for a script that is sourced into somebody else's shell:
+#   - it **runs nothing**: it prepares, and whoever sourced it runs the command;
+#   - it uses `return`, never `exit`;
+#   - what the command needs is **exported** — a plain variable or a function
+#     does not reach a program that is exec'd;
+#   - it does not `cd`: where the command runs is the caller's business.
+#
 # shellcheck disable=SC1091
-. "${PLUGIN_DIR:-$(dirname "$0")}/lib.sh"
-require_m365 || exit 1
+. "${PLUGIN_DIR:-$(dirname "${BASH_SOURCE[0]}")}/lib.sh"
+require_m365 || return 1
 
 # Nothing is watching a command run by the agent, so a CLI prompt would hang it
 # until the timeout. Fail on a missing required option instead.
 export CLIMICROSOFT365_PROMPT=false
+
+# **Drop the certificate before the command runs.** A command needs the *stored
+# connection* — the CLI copied the certificate into its own connection store when
+# an administrator pressed Authenticate — never the certificate and password that
+# made it. With these gone, a command that prints its environment has nothing to
+# leak. (auth.sh does not source this file, so sign-in still has them.)
+unset CLIMICROSOFT365_CERTIFICATE_BASE64 CLIMICROSOFT365_CERTIFICATE_PASSWORD
+````
+
+#### `m365/run.sh`
+
+````bash
+#!/usr/bin/env bash
+# Run one m365 command line. It arrives in the environment (PLUGIN_COMMAND) and on
+# stdin as JSON — never on this script's command line, so nothing a caller sends
+# is visible in `ps`.
+#
+# This is the older way in. `with-plugin` sources activate.sh itself and runs the
+# command directly, without this script; what still starts it is the `run-plugin`
+# tool and a server from before `with-plugin`. It prepares the environment the
+# very same way — by sourcing activate.sh — so the two cannot drift.
+#
+# The command is executed **as written**. That is the contract the guideline is
+# built on: what the agent sends is what runs, so the guideline can document the
+# real CLI rather than a translation nobody can debug through.
+set -uo pipefail
+# shellcheck disable=SC1091
+. "${PLUGIN_DIR:-$(dirname "$0")}/activate.sh" || exit $?
 
 command_text="${PLUGIN_COMMAND:-}"
 if [ -z "$command_text" ]; then
   echo "No command given. See GUIDELINE.md for the m365 command vocabulary." >&2
   exit 2
 fi
+
+# Default shell semantics for the agent's command: `pipefail` would turn a normal
+# `… | head` (SIGPIPE, exit 141) into a failure, and `-u` would trip on its own
+# unset variables.
+set +u +o pipefail
 
 # `eval` because a command is a command: SharePoint paths contain spaces
 # constantly, and word-splitting them would break every one of them.
@@ -1540,15 +1839,15 @@ fi
 # `plugins/m365/state/home/` instead of the server user's home directory.
 #
 # What that buys: signing this plugin in no longer signs in every process on the
-# box that runs `m365`. What it costs, and it is a real cost: a skill or a shell
-# command that invokes `m365` directly now sees a signed-out CLI. Everything that
-# needs this account must go through `run-plugin`, which is what the guideline
-# tells the agent.
+# box that runs `m365`. What it costs, and it is a real cost: an `m365` started
+# outside the plugin's environment is a signed-out CLI. Everything that needs this
+# account runs behind `with-plugin m365` (or the bare `m365` direct command, which
+# is that prefix under another name), which is what the guideline tells the agent.
 #
-# Sourced by auth.sh, auth-status.sh and run.sh — the three that touch tokens, and
-# they MUST agree: a login written to one home and read from another can never be
-# signed in. install.sh deliberately does NOT source this file, so `npm` keeps the
-# real home and its cache and .npmrc with it.
+# Sourced by auth.sh, auth-status.sh and activate.sh — the three that touch tokens,
+# and they MUST agree: a login written to one home and read from another can never
+# be signed in. install.sh deliberately does NOT source this file, so `npm` keeps
+# the real home and its cache and .npmrc with it.
 
 require_m365() {
   command -v m365 >/dev/null 2>&1 && return 0
@@ -1566,7 +1865,7 @@ require_m365() {
   "name": "jira",
   "description": "Jira Cloud — read, search, create, comment on and transition issues through the Jira REST API v3 with curl.",
   "keywords": ["jira", "issues", "tickets", "bugs", "jql", "atlassian"],
-  "version": "2.1.0",
+  "version": "2.2.0",
   "guideline": "GUIDELINE.md",
   "install": {
     "runtime": "bash",
@@ -1582,6 +1881,9 @@ require_m365() {
     "runtime": "bash",
     "script": "run.sh",
     "timeoutMs": 180000
+  },
+  "activate": {
+    "script": "activate.sh"
   },
   "settings": [
     {
@@ -1623,12 +1925,23 @@ up for you and nothing else is:
   (`https://api.atlassian.com/ex/jira/<cloudId>`). It cannot be guessed, so build
   every URL from it.
 
-```bash
-curl -sn "$JIRA_BASE/rest/api/3/myself" | jq -r .displayName
-```
-
 `$JIRA_SITE_URL` is the site's own address, for links you show a person:
 `$JIRA_SITE_URL/browse/KEY-123`.
+
+**Both exist only inside this plugin's environment**, and so does the credential.
+So a command has to be handed to the plugin as a command *line* — the heredoc form
+— rather than as arguments, which your own shell would expand first, turning
+`$JIRA_BASE` into nothing:
+
+```bash
+with-plugin jira <<'SH'
+curl -sn "$JIRA_BASE/rest/api/3/myself" | jq -r .displayName
+SH
+```
+
+Nothing between the two `SH` lines needs escaping — a JSON body, a JQL string with
+both kinds of quote, several commands. The examples below show only what goes
+between them.
 
 **Whose account this is.** One Atlassian account. Its permissions are the plugin's
 permissions, and Jira *hides* what an account cannot see rather than forbidding it —
@@ -2046,54 +2359,81 @@ jira_write_netrc >/dev/null 2>&1 || exit 1
 jira_usable >/dev/null 2>&1
 ````
 
-#### `jira/run.sh`
+#### `jira/activate.sh`
 
 ````bash
-#!/usr/bin/env bash
-# Run one command with Jira credentials in place.
+# Prepare the Jira environment for one command. **Sourced, never executed.**
 #
-# The command arrives in the environment (PLUGIN_COMMAND) and on stdin as JSON —
-# never on this script's command line — and is executed **as written**. That
-# verbatim contract is what lets the guideline document the real REST API rather
-# than a translation nobody can debug through.
+# `with-plugin jira …` sources this just before the command runs, and run.sh
+# sources it too, so there is one definition of "the plugin's environment" however
+# a command arrives.
 #
-# What this adds is only environment, which is the whole reason the plugin exists
+# The rules for a script that is sourced into somebody else's shell: it **runs
+# nothing** (it prepares; whoever sourced it runs the command), it uses `return`
+# and never `exit`, it does not `cd`, and what the command needs is **exported** —
+# a plain variable or a function does not reach a program that is exec'd.
+#
+# What it adds is only environment, which is the whole reason the plugin exists
 # rather than the agent curling Jira itself:
 #   - the credential, in a `.netrc` curl finds on its own, so `curl -n` is
 #     authenticated and no token appears in the command or its output
 #   - `$JIRA_BASE`, the gateway URL for this site, which is not guessable
 #
-# Nothing here decides where the command runs: the platform has already put this
-# process in the directory the caller asked for, or in the turn's own scratch
-# folder when it named none.
+# There is no command of the plugin's own to offer by name: the tool is `curl`,
+# which every program on the machine shares, so commands reach this environment
+# through the `with-plugin jira` prefix only.
+#
+# shellcheck disable=SC1091
+. "${PLUGIN_DIR:-$(dirname "${BASH_SOURCE[0]}")}/lib.sh"
+require_curl || return 1
+
+jira_check_config || return 2
+jira_resolve_base || return 1
+
+# Rewritten per command, so a token rotated in the admin app takes effect on the
+# next call rather than at the next Authenticate.
+jira_write_netrc || {
+  echo "Could not write the credential file for this command." >&2
+  return 1
+}
+
+# Exported, because the command is a separate program: `$JIRA_BASE` is the one
+# value it cannot guess, and `$JIRA_SITE_URL` is for links shown to a person.
+export JIRA_BASE JIRA_CLOUD_ID
+JIRA_SITE_URL="https://$(jira_host)"
+export JIRA_SITE_URL
+
+# **Drop the raw token before the command runs.** The command reaches Jira through
+# the netrc, so it has no need of the token itself — and a command that dumps its
+# own environment then leaks nothing.
+unset JIRA_API_TOKEN
+````
+
+#### `jira/run.sh`
+
+````bash
+#!/usr/bin/env bash
+# Run one command line with Jira credentials in place. It arrives in the
+# environment (PLUGIN_COMMAND) and on stdin as JSON — never on this script's
+# command line — and is executed **as written**. That verbatim contract is what
+# lets the guideline document the real REST API rather than a translation nobody
+# can debug through.
+#
+# This is the older way in. `with-plugin` sources activate.sh itself and runs the
+# command directly, without this script; what still starts it is the `run-plugin`
+# tool and a server from before `with-plugin`. It prepares the environment the
+# very same way — by sourcing activate.sh — so the two cannot drift.
+#
+# Nothing here decides where the command runs: that is the caller's.
 set -uo pipefail
 # shellcheck disable=SC1091
-. "${PLUGIN_DIR:-$(dirname "$0")}/lib.sh"
-require_curl || exit 1
+. "${PLUGIN_DIR:-$(dirname "$0")}/activate.sh" || exit $?
 
 command_text="${PLUGIN_COMMAND:-}"
 if [ -z "$command_text" ]; then
   echo "No command given. See GUIDELINE.md for the Jira REST API vocabulary." >&2
   exit 2
 fi
-
-jira_check_config || exit 2
-jira_resolve_base || exit 1
-
-# Rewritten per command, so a token rotated in the admin app takes effect on the
-# next call rather than at the next Authenticate.
-jira_write_netrc || {
-  echo "Could not write the credential file for this command." >&2
-  exit 1
-}
-
-export JIRA_BASE JIRA_CLOUD_ID
-export JIRA_SITE_URL="https://$(jira_host)"
-
-# **Drop the raw token before running anything.** The command reaches Jira through
-# the netrc, so it has no need of the token itself — and a command that dumps its
-# own environment then leaks nothing.
-unset JIRA_API_TOKEN
 
 # Run the command under default shell semantics, not this script's: `pipefail`
 # would turn `… | head -5` into exit 141 (SIGPIPE) and report a command that did
@@ -2125,7 +2465,7 @@ eval "$command_text"
 # `plugins/jira/state/home/` instead of the server user's home directory, where it
 # would authenticate every process on the box.
 #
-# auth.sh, auth-status.sh and run.sh must all agree on this: a `.netrc` written to
+# auth.sh, auth-status.sh and activate.sh must all agree on this: a `.netrc` written to
 # one home and read from another can never be signed in. install.sh does not
 # source this file.
 
@@ -2277,7 +2617,7 @@ jira_usable() {
 ### Excerpt: the `az` fingerprint trick
 
 The one piece of the `az` plugin worth copying on its own: from its `lib.sh`. `az_ensure_login` runs
-before every command in `run.sh`, so a rotated secret takes effect without anyone
+before every command, from `activate.sh`, so a rotated secret takes effect without anyone
 pressing Authenticate, and a plugin with its settings filled in logs itself in on
 first use.
 

@@ -2,7 +2,7 @@
   "name": "git-devops-service-principal",
   "description": "Azure DevOps credentials for git — run ordinary git commands (clone, fetch, pull, push) against Azure DevOps repositories, authenticated as an Entra service principal.",
   "keywords": ["git", "azure-repos", "clone", "push", "pull-request"],
-  "version": "1.8.0",
+  "version": "1.9.0",
   "guideline": "GUIDELINE.md",
   "install": {
     "runtime": "bash",
@@ -18,6 +18,9 @@
     "runtime": "bash",
     "script": "run.sh",
     "timeoutMs": 900000
+  },
+  "activate": {
+    "script": "activate.sh"
   },
   "settings": [
     {

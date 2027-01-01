@@ -10,12 +10,23 @@ up for you and nothing else is:
   (`https://api.atlassian.com/ex/jira/<cloudId>`). It cannot be guessed, so build
   every URL from it.
 
-```bash
-curl -sn "$JIRA_BASE/rest/api/3/myself" | jq -r .displayName
-```
-
 `$JIRA_SITE_URL` is the site's own address, for links you show a person:
 `$JIRA_SITE_URL/browse/KEY-123`.
+
+**Both exist only inside this plugin's environment**, and so does the credential.
+So a command has to be handed to the plugin as a command *line* — the heredoc form
+— rather than as arguments, which your own shell would expand first, turning
+`$JIRA_BASE` into nothing:
+
+```bash
+with-plugin jira <<'SH'
+curl -sn "$JIRA_BASE/rest/api/3/myself" | jq -r .displayName
+SH
+```
+
+Nothing between the two `SH` lines needs escaping — a JSON body, a JQL string with
+both kinds of quote, several commands. The examples below show only what goes
+between them.
 
 **Whose account this is.** One Atlassian account. Its permissions are the plugin's
 permissions, and Jira *hides* what an account cannot see rather than forbidding it —

@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Stands in front of the real `hyperframes` for every command run in this
+# plugin's environment: activate.sh puts this folder first on PATH and records
+# the real binary in HYPERFRAMES_REAL_BIN.
+#
+# The HeyGen sign-in belongs to an administrator (Authenticate in the admin app):
+# a command that logs in or out would swap or drop that account for everyone,
+# and `login` would wait on a browser nobody is watching. Skills are the plugin's
+# own ($HYPERFRAMES_SKILLS_DIR), and installing them would only fill this HOME.
+# Everything else is handed to the real CLI untouched: same arguments, same
+# stdin, same exit status.
+case "${1:-}" in
+  auth)
+    case "${2:-}" in
+      login | logout)
+        echo "Signing in and out of HeyGen is done by an administrator (Plugins -> hyperframes -> Authenticate)," >&2
+        echo "not through commands. 'hyperframes auth status' shows who is signed in." >&2
+        exit 2
+        ;;
+    esac
+    ;;
+  skills)
+    echo "The HyperFrames skills matching the installed CLI are already in \$HYPERFRAMES_SKILLS_DIR; read them there." >&2
+    echo "The CLI version is set by the plugin's 'CLI version' setting and changed with Reinstall." >&2
+    exit 2
+    ;;
+esac
+if [ ! -x "${HYPERFRAMES_REAL_BIN:-}" ]; then
+  echo "The hyperframes CLI is not available. Install the plugin from the admin app first." >&2
+  exit 127
+fi
+exec "$HYPERFRAMES_REAL_BIN" "$@"

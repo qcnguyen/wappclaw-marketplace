@@ -18,15 +18,15 @@ fi
 # `plugins/m365/state/home/` instead of the server user's home directory.
 #
 # What that buys: signing this plugin in no longer signs in every process on the
-# box that runs `m365`. What it costs, and it is a real cost: a skill or a shell
-# command that invokes `m365` directly now sees a signed-out CLI. Everything that
-# needs this account must go through `run-plugin`, which is what the guideline
-# tells the agent.
+# box that runs `m365`. What it costs, and it is a real cost: an `m365` started
+# outside the plugin's environment is a signed-out CLI. Everything that needs this
+# account runs behind `with-plugin m365` (or the bare `m365` direct command, which
+# is that prefix under another name), which is what the guideline tells the agent.
 #
-# Sourced by auth.sh, auth-status.sh and run.sh — the three that touch tokens, and
-# they MUST agree: a login written to one home and read from another can never be
-# signed in. install.sh deliberately does NOT source this file, so `npm` keeps the
-# real home and its cache and .npmrc with it.
+# Sourced by auth.sh, auth-status.sh and activate.sh — the three that touch tokens,
+# and they MUST agree: a login written to one home and read from another can never
+# be signed in. install.sh deliberately does NOT source this file, so `npm` keeps
+# the real home and its cache and .npmrc with it.
 
 require_m365() {
   command -v m365 >/dev/null 2>&1 && return 0

@@ -9,7 +9,18 @@ az repos list --project MyProject -o table
 ```
 
 There is no plugin-specific syntax. If you know how to do it with `az`, that is
-the command to send.
+the command to run.
+
+**Run it in this plugin's environment**, which is where the service principal's
+login and the azure-devops extension are:
+
+```bash
+with-plugin az az group list -o table
+```
+
+Where your plugin list marks `az` as a **direct** command, the bare `az …` is that
+same thing and needs no prefix. Where it does not, a bare `az` is the machine's own
+CLI — a different login, or none, and no extension — so use the prefix.
 
 **Whose account this is.** A service principal, not a person — so there is no
 interactive consent, no MFA, and **no roles except the ones it was granted**. Azure
