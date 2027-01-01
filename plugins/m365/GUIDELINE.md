@@ -5,14 +5,25 @@ a command-line client for Microsoft 365, installed and signed in. Through it you
 can read and manage SharePoint sites and files, Teams, Entra ID (Azure AD) users
 and groups, Outlook mail and calendars, Planner and OneDrive.
 
-Send `m365 …` commands, exactly as you would type them at a terminal. They run
+Write `m365 …` commands exactly as you would type them at a terminal. They run
 verbatim.
 
-**Only through `run-plugin`.** This plugin's sign-in lives in the plugin's own
-folder, not in the server user's home directory — so `m365` run any other way (the
-shell tool, a Bash command, a script) is a *signed-out* CLI and every call will
-fail on authentication. There is no fallback and nothing to work around: if you
-need this account, the command goes through `run-plugin`.
+**Only in this plugin's environment.** The sign-in lives in the plugin's own
+folder, not in the server user's home directory. So every command runs behind the
+plugin's prefix:
+
+```bash
+with-plugin m365 m365 status --output json
+```
+
+Where your plugin list shows a **direct** command for this plugin, that name is the
+same thing and needs no prefix. Use the name exactly as the list shows it: it is
+usually `m365`, but a server may give it another (`m365x for m365` means type
+`m365x …` with the same arguments). An `m365` reached any other way is a
+*signed-out* CLI and every call will fail on authentication. There is no fallback
+and nothing to work around.
+
+The rest of this document shows the commands themselves:
 
 ```
 m365 status --output json
@@ -93,8 +104,10 @@ m365 spo file get --webUrl "https://contoso.sharepoint.com/sites/marketing" \
 
 ## When authentication fails
 
-First check you are not running `m365` outside `run-plugin` — that CLI is signed
-out by design and is the commonest cause of an auth error here.
+First check the command really ran in this plugin's environment — behind
+`with-plugin m365`, or under the direct name your plugin list shows for this
+plugin. Any other `m365` is signed out by design, and that is the commonest cause
+of an auth error here.
 
 You cannot sign this plugin in. Sign-in happens in the admin app (Plugins → m365 →
 Authenticate) — either a device-code flow a human completes in a browser, or a

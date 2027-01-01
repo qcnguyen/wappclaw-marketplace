@@ -6,6 +6,16 @@ Every command starts with `hyperframes`. Run `hyperframes --help` or `hyperframe
 
 The upstream docs write every command as `npx hyperframes …`. Here that means exactly the same command; write it as `hyperframes …`.
 
+**Run every command in this plugin's environment**: `with-plugin hyperframes hyperframes lint`. Where your plugin list shows a **direct** command for this plugin, that name is the same thing and needs no prefix. Use the name exactly as the list shows it: it is usually `hyperframes`, but a server may give it another (`hf for hyperframes` means type `hf …` with the same arguments). Every example below is written as `hyperframes …`, the tool's own name: run it behind the prefix, or with the direct name in its place. One exception: **`$HYPERFRAMES_SKILLS_DIR` exists only inside the plugin's environment**, so a command that names it goes in as a command line, with the heredoc form:
+
+```bash
+with-plugin hyperframes <<'SH'
+cat "$HYPERFRAMES_SKILLS_DIR/hyperframes/references/motion.md"
+SH
+```
+
+Or print the folder once — `with-plugin hyperframes -c 'echo "$HYPERFRAMES_SKILLS_DIR"'` — and read the files by that absolute path with your own file tools.
+
 Use HyperFrames for any request to make, edit, animate or render a video, motion graphic, captions, an animated chart or a title card — unless the person asks for another framework.
 
 ---
@@ -30,7 +40,7 @@ Rules for reading them here:
 
 - Where a reference says `<SKILL_DIR>`, use `$HYPERFRAMES_SKILLS_DIR/<that skill>`, e.g. `node "$HYPERFRAMES_SKILLS_DIR/media-use/scripts/dither.mjs" …`.
 - A reference saying `/hyperframes-cli`, `/media-use` and so on means "read that skill folder".
-- **Ignore** `hyperframes/references/plugin-installation.md`, `skill-lifecycle.md`, and any instruction to run `hyperframes skills …`, `npx skills add …` or `hyperframes upgrade` on the CLI itself. The plugin owns the CLI version (an administrator changes it with Reinstall) and those commands are refused.
+- **Ignore** `hyperframes/references/plugin-installation.md`, `skill-lifecycle.md`, and any instruction to run `hyperframes skills …`, `npx skills add …` or `hyperframes upgrade` on the CLI itself. The plugin owns the CLI version (an administrator changes it with Reinstall), and the skills that match it are already in `$HYPERFRAMES_SKILLS_DIR`. `hyperframes skills …` is refused outright; the other two are not blocked, so it is on you not to run them.
 - **Ignore** everything about "the HyperFrames desktop app", Studio, Framey, `hyperframes open` and `catch-up`: there is no desktop on this server and the person cannot open one from here.
 - `hyperframes docs <topic>` prints the product docs (`compositions`, `data-attributes`, `troubleshooting`, …).
 
@@ -38,7 +48,7 @@ Rules for reading them here:
 
 ## 2. Where work happens
 
-- A command runs in a scratch directory for this turn unless you `cd` somewhere. **Create each project under a path you keep** (`hyperframes init my-video`) and note its absolute path (`pwd`): the next turn starts in a different directory, so later commands begin with `cd /abs/path/my-video && hyperframes …`.
+- A command runs wherever your shell is at that moment. **Create each project under a path you keep** (`hyperframes init my-video`) and note its absolute path (`pwd`): a later command may start in a different directory, so later commands begin with `cd /abs/path/my-video && hyperframes …`.
 - Files the person should get (the rendered `.mp4`, snapshot PNGs) are files on this server. Say where each is, by absolute path.
 - There is no browser for the person here. `hyperframes preview` starts a local web server on this machine; only use it when the person says they can reach this host, and never leave one running in the background. The way to show work in progress is **snapshots** (PNGs of frames) and a **draft render**.
 

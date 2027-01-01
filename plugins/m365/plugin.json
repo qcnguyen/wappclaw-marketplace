@@ -2,7 +2,7 @@
   "name": "m365",
   "description": "Microsoft 365 — read and manage SharePoint, Teams, Entra ID and Outlook through the CLI for Microsoft 365.",
   "keywords": ["sharepoint", "teams", "entra", "outlook", "onedrive", "m365"],
-  "version": "2.4.0",
+  "version": "2.5.0",
   "guideline": "GUIDELINE.md",
   "install": {
     "runtime": "bash",
@@ -19,6 +19,10 @@
     "script": "run.sh",
     "timeoutMs": 300000
   },
+  "activate": {
+    "script": "activate.sh"
+  },
+  "commands": ["m365"],
   "settings": [
     {
       "key": "CLIMICROSOFT365_AUTHTYPE",

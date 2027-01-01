@@ -2,7 +2,7 @@
   "name": "sheetyapp",
   "description": "SheetyApp — read and change workbooks (sheets, columns, rows, queries, apps and widgets, row-actions, procedures, timing actions, webhooks, fields, API templates, q-functions) and validate Q-Expressions through the shp CLI.",
   "keywords": ["sheetyapp", "workbook", "spreadsheet", "q-expression", "shp"],
-  "version": "1.4.0",
+  "version": "1.5.0",
   "guideline": "GUIDELINE.md",
   "install": {
     "runtime": "bash",
@@ -19,6 +19,10 @@
     "script": "run.sh",
     "timeoutMs": 300000
   },
+  "activate": {
+    "script": "activate.sh"
+  },
+  "commands": ["shp"],
   "settings": [
     {
       "key": "SHEETYAPP_API_URL",

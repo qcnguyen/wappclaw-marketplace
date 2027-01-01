@@ -2,7 +2,7 @@
   "name": "jira",
   "description": "Jira Cloud — read, search, create, comment on and transition issues through the Jira REST API v3 with curl.",
   "keywords": ["jira", "issues", "tickets", "bugs", "jql", "atlassian"],
-  "version": "2.1.0",
+  "version": "2.2.0",
   "guideline": "GUIDELINE.md",
   "install": {
     "runtime": "bash",
@@ -18,6 +18,9 @@
     "runtime": "bash",
     "script": "run.sh",
     "timeoutMs": 180000
+  },
+  "activate": {
+    "script": "activate.sh"
   },
   "settings": [
     {

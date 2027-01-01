@@ -15,7 +15,7 @@
 # `plugins/jira/state/home/` instead of the server user's home directory, where it
 # would authenticate every process on the box.
 #
-# auth.sh, auth-status.sh and run.sh must all agree on this: a `.netrc` written to
+# auth.sh, auth-status.sh and activate.sh must all agree on this: a `.netrc` written to
 # one home and read from another can never be signed in. install.sh does not
 # source this file.
 

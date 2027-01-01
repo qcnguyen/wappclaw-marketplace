@@ -2,7 +2,7 @@
   "name": "hyperframes",
   "description": "HyperFrames — write videos as HTML and render them to MP4: scaffold, lint/check, snapshot frames, edit the timeline, add catalog blocks, make media, and render locally or on HeyGen's cloud through the hyperframes CLI.",
   "keywords": ["video", "mp4", "animation", "render", "heygen"],
-  "version": "1.0.0",
+  "version": "1.1.0",
   "guideline": "GUIDELINE.md",
   "install": {
     "runtime": "bash",
@@ -19,6 +19,10 @@
     "script": "run.sh",
     "timeoutMs": 900000
   },
+  "activate": {
+    "script": "activate.sh"
+  },
+  "commands": ["hyperframes"],
   "settings": [
     {
       "key": "HYPERFRAMES_VERSION",

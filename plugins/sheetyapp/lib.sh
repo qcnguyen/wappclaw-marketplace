@@ -15,7 +15,7 @@ fi
 # shell sees a signed-out CLI. Everything that needs this account goes through
 # the plugin.
 #
-# Sourced by auth.sh, auth-status.sh and run.sh, which must agree on that home: a
+# Sourced by auth.sh, auth-status.sh and activate.sh, which must agree on that home: a
 # login written under one and read under another can never be signed in.
 
 SHP_CONFIG_FILE="$HOME/.shp/config.json"

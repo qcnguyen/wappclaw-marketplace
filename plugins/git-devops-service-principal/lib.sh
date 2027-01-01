@@ -99,10 +99,11 @@ azdo_resolve_org() {
 
 # **Where a command runs is not this plugin's business at all.**
 #
-# The platform decides: the directory the caller named through `run-plugin`'s
-# `cwd`, or a throwaway one it owns when the caller named none — and it reports
-# the path afterwards if the command left files there. `PLUGIN_CWD` says which
+# The caller decides: a command run behind `with-plugin` runs in the directory the
+# caller's shell is in, exactly as plain git would. `PLUGIN_CWD` says which
 # directory that was, for a script that wants to know, but nothing here needs to.
+# (Through the older `run-plugin` tool it is the directory named in its `cwd`, or
+# a throwaway one the platform owns when none was named.)
 #
 # This plugin used to own the problem, and briefly owned it twice over: a
 # `Default working directory` **setting** (a plugin deciding filesystem policy it
