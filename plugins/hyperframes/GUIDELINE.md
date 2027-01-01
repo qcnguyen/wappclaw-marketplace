@@ -6,7 +6,7 @@ Every command starts with `hyperframes`. Run `hyperframes --help` or `hyperframe
 
 The upstream docs write every command as `npx hyperframes …`. Here that means exactly the same command; write it as `hyperframes …`.
 
-**Run every command in this plugin's environment**: `with-plugin hyperframes hyperframes lint`. Where your plugin list marks `hyperframes` as a **direct** command, the bare `hyperframes …` is that same thing and needs no prefix — which is how every example below is written. One exception: **`$HYPERFRAMES_SKILLS_DIR` exists only inside the plugin's environment**, so a command that names it goes in as a command line, with the heredoc form:
+**Run every command in this plugin's environment**: `with-plugin hyperframes hyperframes lint`. Where your plugin list shows a **direct** command for this plugin, that name is the same thing and needs no prefix. Use the name exactly as the list shows it: it is usually `hyperframes`, but a server may give it another (`hf for hyperframes` means type `hf …` with the same arguments). Every example below is written as `hyperframes …`, the tool's own name: run it behind the prefix, or with the direct name in its place. One exception: **`$HYPERFRAMES_SKILLS_DIR` exists only inside the plugin's environment**, so a command that names it goes in as a command line, with the heredoc form:
 
 ```bash
 with-plugin hyperframes <<'SH'

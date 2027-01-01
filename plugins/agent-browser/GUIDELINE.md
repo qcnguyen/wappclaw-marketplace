@@ -4,7 +4,7 @@ This plugin gives you **agent-browser**: a real headless Chrome you drive one co
 
 Every command starts with `agent-browser`. Run `agent-browser --help` or `agent-browser <command> --help` for the options of the installed version — the help is authoritative where it differs from this document.
 
-**Run every command in this plugin's environment**: `with-plugin agent-browser agent-browser open https://example.com`. Where your plugin list marks `agent-browser` as a **direct** command, the bare `agent-browser …` is that same thing and needs no prefix — which is how every example below is written. Several commands that belong together go in one call with the heredoc form (`with-plugin agent-browser <<'SH'` … `SH`).
+**Run every command in this plugin's environment**: `with-plugin agent-browser agent-browser open https://example.com`. Where your plugin list shows a **direct** command for this plugin, that name is the same thing and needs no prefix. Use the name exactly as the list shows it: it is usually `agent-browser`, but a server may give it another (`ab for agent-browser` means type `ab …` with the same arguments). Every example below is written as `agent-browser …`, the tool's own name: run it behind the prefix, or with the direct name in its place. Several commands that belong together go in one call with the heredoc form (`with-plugin agent-browser <<'SH'` … `SH`).
 
 Use it for any request to open a website, click through a flow, fill or submit a form, take a screenshot of a page, scrape or extract data from a rendered page, log into a site, or test a web app. For a plain documentation page you only need to read, `agent-browser read <url>` is faster than opening a browser.
 
@@ -41,7 +41,7 @@ The browser does not exit between commands: a background daemon keeps it running
 - Several commands that belong together can go in one call: `agent-browser --session s open https://example.com && agent-browser --session s snapshot -i`.
 - **Close the session when the task is done**: `agent-browser --session s close`. `agent-browser session list` shows what is open.
 
-The browser and everything it stores belong to this plugin: an `agent-browser` reached any other way than the prefix or the direct command is a different install with different sessions.
+The browser and everything it stores belong to this plugin: an `agent-browser` reached any other way than the prefix or the direct name your plugin list shows is a different install with different sessions.
 
 ---
 

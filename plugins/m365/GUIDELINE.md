@@ -16,8 +16,10 @@ plugin's prefix:
 with-plugin m365 m365 status --output json
 ```
 
-Where your plugin list marks `m365` as a **direct** command, the bare `m365 …` is
-that same thing and needs no prefix. An `m365` reached any other way is a
+Where your plugin list shows a **direct** command for this plugin, that name is the
+same thing and needs no prefix. Use the name exactly as the list shows it: it is
+usually `m365`, but a server may give it another (`m365x for m365` means type
+`m365x …` with the same arguments). An `m365` reached any other way is a
 *signed-out* CLI and every call will fail on authentication. There is no fallback
 and nothing to work around.
 
@@ -103,9 +105,9 @@ m365 spo file get --webUrl "https://contoso.sharepoint.com/sites/marketing" \
 ## When authentication fails
 
 First check the command really ran in this plugin's environment — behind
-`with-plugin m365`, or as a bare `m365` that your plugin list marks direct. Any
-other `m365` is signed out by design, and that is the commonest cause of an auth
-error here.
+`with-plugin m365`, or under the direct name your plugin list shows for this
+plugin. Any other `m365` is signed out by design, and that is the commonest cause
+of an auth error here.
 
 You cannot sign this plugin in. Sign-in happens in the admin app (Plugins → m365 →
 Authenticate) — either a device-code flow a human completes in a browser, or a

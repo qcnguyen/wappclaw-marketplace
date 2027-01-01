@@ -55,7 +55,7 @@ These words have specific meanings in SheetyApp. Use the companion docs when a r
 - Every command runs as **the SheetyApp account an administrator signed this plugin in with** (admin app → Plugins → sheetyapp → Authenticate). It is not necessarily the person you are chatting with.
 - `shp auth status` (or `--json`) shows which account that is.
 - **You cannot sign in or out.** `shp auth login` and `shp auth logout` are refused. If commands fail with `Session expired` or `Not logged in`, tell the user an administrator has to Authenticate the plugin again.
-- The login belongs to this plugin, so **run every command in the plugin's environment**: `with-plugin sheetyapp shp auth status`. Where your plugin list marks `shp` as a **direct** command, the bare `shp …` is that same thing and needs no prefix — which is how every example below is written. A `shp` reached any other way is a different, signed-out CLI.
+- The login belongs to this plugin, so **run every command in the plugin's environment**: `with-plugin sheetyapp shp auth status`. Where your plugin list shows a **direct** command for this plugin, that name is the same thing and needs no prefix. Use the name exactly as the list shows it: it is usually `shp`, but a server may give it another (`shp2 for shp` means type `shp2 …` with the same arguments). Every example below is written as `shp …`, the tool's own name: run it behind the prefix, or with the direct name in its place. A `shp` reached any other way is a different, signed-out CLI.
 - `$SHEETYAPP_WEB_URL` exists only inside the plugin's environment. To read it: `with-plugin sheetyapp -c 'echo "$SHEETYAPP_WEB_URL"'`.
 
 ### Delegation (required per workbook)

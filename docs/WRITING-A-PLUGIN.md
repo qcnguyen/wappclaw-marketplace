@@ -482,10 +482,32 @@ You only *offer* the name. Each server decides, per command:
   which is an administrator's decision, not a side effect of installing a plugin.
   They can switch it on (or off) on the plugin's page.
 
-So **never assume the bare name works**: the agent is told, per plugin, which
-commands are direct on this server, and `with-plugin <id>` always works. Write
-your guideline's examples as the tool's own commands and say once that they run
-behind the prefix unless marked direct.
+**An administrator can also rename it on their server.** Where `az` is taken — by
+the machine's own `az`, or by another plugin — they can give your command another
+word there, say `az2`. The agent then types `az2 …` and your `az` runs, in your
+plugin's environment, exactly as before. Nothing in your bundle changes or needs
+to know: the launcher is named `az2` and still runs `with-plugin az az …`, so your
+`activate.sh`, a guard in front of the program and every script of yours keep
+saying `az`. Behind the prefix the command always keeps its declared name
+(`with-plugin az az …`), and there it always means *your* program, whoever holds
+the bare word on that server.
+
+So **never assume the bare name works, or that it is the name you declared**: the
+agent is told, per plugin, which commands are direct on this server and under
+which word (`az2 for az`), and `with-plugin <id>` always works. Two things follow
+for your guideline:
+
+- Write its examples as the tool's own commands (`az group list`) and say once
+  that they run behind the prefix unless the plugin list marks the command direct.
+  Do not write "run the bare `az`" as an instruction: on a server that renamed it,
+  the bare `az` is somebody else's program, with another sign-in or none.
+- Refer to the direct command as **the name the plugin list gives**, not as a word
+  you fix in the text. "Where your plugin list marks this command as direct, use
+  the name it shows" stays true on every server; "the bare `az` needs no prefix"
+  does not.
+
+The rename is per server and is not part of your plugin: there is nothing to
+declare for it, and no way to suggest a second name from `plugin.json`.
 
 **Do not declare a shared tool.** `git`, `curl`, `python`, `node`: a plugin that
 wraps one of those is a credential handler, and its commands are reached through
@@ -961,6 +983,9 @@ Everything else is `GUIDELINE.md` — which, for a plugin like this, is mostly
       secret the command has no use for
 - [ ] `commands` lists your tool's own program names — and no shared tool (`git`,
       `curl`)
+- [ ] Nothing in the guideline or the scripts depends on the bare command name
+      being available, or being the declared one: a server may leave it off or
+      rename it (`az2`)
 - [ ] A subcommand the agent must not run is refused by a guard on `PATH`, not by
       matching the command's text
 - [ ] `run.sh`, if you keep one, is `activate.sh` plus `eval "$PLUGIN_COMMAND"`
@@ -1099,8 +1124,10 @@ plugin's prefix:
 with-plugin m365 m365 status --output json
 ```
 
-Where your plugin list marks `m365` as a **direct** command, the bare `m365 …` is
-that same thing and needs no prefix. An `m365` reached any other way is a
+Where your plugin list shows a **direct** command for this plugin, that name is the
+same thing and needs no prefix. Use the name exactly as the list shows it: it is
+usually `m365`, but a server may give it another (`m365x for m365` means type
+`m365x …` with the same arguments). An `m365` reached any other way is a
 *signed-out* CLI and every call will fail on authentication. There is no fallback
 and nothing to work around.
 
@@ -1186,9 +1213,9 @@ m365 spo file get --webUrl "https://contoso.sharepoint.com/sites/marketing" \
 ## When authentication fails
 
 First check the command really ran in this plugin's environment — behind
-`with-plugin m365`, or as a bare `m365` that your plugin list marks direct. Any
-other `m365` is signed out by design, and that is the commonest cause of an auth
-error here.
+`with-plugin m365`, or under the direct name your plugin list shows for this
+plugin. Any other `m365` is signed out by design, and that is the commonest cause
+of an auth error here.
 
 You cannot sign this plugin in. Sign-in happens in the admin app (Plugins → m365 →
 Authenticate) — either a device-code flow a human completes in a browser, or a
